@@ -8,6 +8,7 @@ use App\Termination;
 use App\NewsBar;
 use App\User;
 use App\Ticket;
+use App\Support\ForwardingEnd;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -137,17 +138,20 @@ class DashboardController extends Controller
      * Sekretariat: all currently ACTIVE forwardings of people at the user's
      * Standort (forwardFromUser.ort; Berlin also the same straße) - the rule of
      * the old landing page - plus the user's own current/upcoming ones.
+     *
+     * 2026-11-27: also "Bis: unbekannt" ones (App\Support\ForwardingEnd), and
+     * also when the ticket is already Erledigt - the forwarding stays active
+     * until IT marks it removed (same as the E-Mail-Weiterleitungen page).
      */
     private function standortForwardings($user): array
     {
         $today = Carbon::today();
 
-        $standort = Ticket::where('problem_type', 'Email Weiterleitung')
+        $standort = Ticket::withTrashed()->where('problem_type', 'Email Weiterleitung')
             ->whereNull('forward_removed_at')
             ->whereNotNull('forward_required_at')
-            ->whereNotNull('forward_to_at')
             ->whereDate('forward_required_at', '<=', $today)
-            ->whereDate('forward_to_at', '>=', $today)
+            ->where(fn ($q) => $this->endTodayOrLater($q, $today))
             ->whereHas('forwardFromUser', function ($q) use ($user) {
                 $q->where('ort', $user->ort);
                 if ($user->ort === 'Berlin') {
@@ -169,19 +173,20 @@ class DashboardController extends Controller
     /**
      * Email forwardings where the user is the sender (forward_from) or the
      * receiver (forward_on): current and upcoming ones, not yet removed.
+     * 2026-11-27: + the ones the user created, "Bis: unbekannt" ones, and
+     * Erledigt tickets whose forwarding is still active (see above).
      */
     private function myForwardings($user): array
     {
         $today = Carbon::today();
 
-        return Ticket::where('problem_type', 'Email Weiterleitung')
+        return Ticket::withTrashed()->where('problem_type', 'Email Weiterleitung')
             ->where(function ($q) use ($user) {
-                $q->where('forward_from', $user->id)->orWhere('forward_on', $user->id);
+                $q->where('forward_from', $user->id)->orWhere('forward_on', $user->id)->orWhere('submitter', $user->id);
             })
             ->whereNull('forward_removed_at')
             ->whereNotNull('forward_required_at')
-            ->whereNotNull('forward_to_at')
-            ->whereDate('forward_to_at', '>=', $today)
+            ->where(fn ($q) => $this->endTodayOrLater($q, $today))
             ->with(['forwardFromUser', 'forwardOnUser'])
             ->orderBy('forward_required_at')
             ->get()
@@ -223,6 +228,13 @@ class DashboardController extends Controller
         })->values()->all();
     }
 
+    /** Bis today or later, or "Bis: unbekannt" (2026-11-27). */
+    private function endTodayOrLater($q, Carbon $today)
+    {
+        return $q->whereDate('forward_to_at', '>=', $today)
+            ->orWhere(fn ($u) => $u->whereNull('forward_to_at')->where('forward_to_unknown', true));
+    }
+
     private function forwardingRow(Ticket $t, $user, Carbon $today): array
     {
         $isFrom = (int) $t->forward_from === (int) $user->id;
@@ -230,12 +242,18 @@ class DashboardController extends Controller
 
         return [
             'id' => $t->id,
-            'direction' => $isFrom ? 'out' : 'in',
+            // out: my mails are forwarded, in: I receive them,
+            // created: I only requested it for someone else (2026-11-27)
+            'direction' => $isFrom ? 'out' : ($isTo ? 'in' : 'created'),
             'own' => $isFrom || $isTo,
             'from' => $this->personName($t->forwardFromUser),
             'to' => $this->personName($t->forwardOnUser),
             'start' => $t->forward_required_at->toDateString(),
-            'end' => $t->forward_to_at->toDateString(),
+            // null while "Bis: unbekannt" (2026-11-27)
+            'end' => optional($t->forward_to_at)->toDateString(),
+            'endUnknown' => ForwardingEnd::isUnknown($t),
+            // creator / Sekretariat of the Standort / Super_Admin may enter it
+            'canSetEnd' => ForwardingEnd::canSet($t, $user),
             'active' => $t->forward_required_at->copy()->startOfDay()->lte($today),
         ];
     }
@@ -305,8 +323,9 @@ class DashboardController extends Controller
             ->get();
 
         return Inertia::render('EmailForwardings/Index', [
+            // with a Bis date, or "Bis: unbekannt" (2026-11-27)
             'activeEmailForwardingTickets' => $forwardings
-                ->filter(fn ($t) => ! empty($t->forward_required_at) && ! empty($t->forward_to_at) && empty($t->forward_removed_at))
+                ->filter(fn ($t) => ! empty($t->forward_required_at) && (! empty($t->forward_to_at) || $t->forward_to_unknown) && empty($t->forward_removed_at))
                 ->values(),
             'historyEmailForwardingTickets' => $forwardings
                 ->filter(fn ($t) => ! empty($t->forward_removed_at))
@@ -322,7 +341,7 @@ class DashboardController extends Controller
         return Ticket::withTrashed()
             ->select([
                 'id', 'submitter', 'problem_type', 'forward_from', 'forward_on', 'forward_removed_by',
-                'forward_required_at', 'forward_to_at', 'forward_removed_at', 'done_by', 'created_at', 'deleted_at',
+                'forward_required_at', 'forward_to_at', 'forward_to_unknown', 'forward_removed_at', 'done_by', 'created_at', 'deleted_at',
             ])
             ->with([
                 'subUser:' . $userCols,

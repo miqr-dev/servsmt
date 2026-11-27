@@ -37,6 +37,7 @@ use Inertia\Inertia;
 use App\Support\Notify;
 use App\Support\TicketAccess;
 use App\Support\TicketWatchers;
+use App\Support\TicketViewData;
 use App\Support\NotificationLookup;
 use App\Support\AdLegacy;
 use Illuminate\Support\Facades\DB;
@@ -584,20 +585,25 @@ class TicketController extends Controller
         'ad_pc_device_ids' => 'required_without_all:pc_ids,ad_pc_ids|array',
       ]);
     }
+    // "Bis: unbekannt" ticked (2026-11-27, App\Support\ForwardingEnd): no Bis
+    // date; creator / Sekretariat / Super_Admin enter it later
+    $forwardEndUnknown = $request->problem_type === 'Email Weiterleitung' && $request->filled('forward_to_unknown');
     if ($request->problem_type === 'Email Weiterleitung') {
       $request->validate([
         'forward_on' => 'required|integer|exists:users,id',
         'forward_from' => 'required|integer|exists:users,id',
         'forward_required_at' => 'required|date_format:d-m-Y',
-        'forward_to_at' => 'required|date_format:d-m-Y',
+        'forward_to_at' => $forwardEndUnknown ? 'nullable' : 'required|date_format:d-m-Y',
       ]);
 
-      $forwardRequiredAt = Carbon::createFromFormat('d-m-Y', $request->forward_required_at);
-      $forwardToAt = Carbon::createFromFormat('d-m-Y', $request->forward_to_at);
-      if ($forwardToAt->lt($forwardRequiredAt)) {
-        return redirect()->back()
-          ->withInput()
-          ->withErrors(['forward_to_at' => 'Das "Bis"-Datum darf nicht vor dem "Benötigt ab"-Datum liegen.']);
+      if (! $forwardEndUnknown) {
+        $forwardRequiredAt = Carbon::createFromFormat('d-m-Y', $request->forward_required_at);
+        $forwardToAt = Carbon::createFromFormat('d-m-Y', $request->forward_to_at);
+        if ($forwardToAt->lt($forwardRequiredAt)) {
+          return redirect()->back()
+            ->withInput()
+            ->withErrors(['forward_to_at' => 'Das "Bis"-Datum darf nicht vor dem "Benötigt ab"-Datum liegen.']);
+        }
       }
     }
 
@@ -693,9 +699,10 @@ class TicketController extends Controller
     $ticket->forward_required_at = $request->filled('forward_required_at')
       ? Carbon::createFromFormat('d-m-Y', $request->forward_required_at)->format('Y-m-d')
       : null;
-    $ticket->forward_to_at = $request->filled('forward_to_at')
+    $ticket->forward_to_at = ! $forwardEndUnknown && $request->filled('forward_to_at')
       ? Carbon::createFromFormat('d-m-Y', $request->forward_to_at)->format('Y-m-d')
       : null;
+    $ticket->forward_to_unknown = $forwardEndUnknown;
     $ticket->cancelForward = $request->cancelForward;
     $description = $request->notizen;
 
@@ -1175,7 +1182,8 @@ class TicketController extends Controller
   {
     return Ticket::withTrashed()->where('problem_type', 'Email Weiterleitung')
       ->whereNotNull('forward_required_at')
-      ->whereNotNull('forward_to_at')
+      // with a Bis date, or "Bis: unbekannt" (2026-11-27)
+      ->where(fn ($q) => $q->whereNotNull('forward_to_at')->orWhere('forward_to_unknown', true))
       ->whereNull('forward_removed_at')
       ->count();
   }
@@ -1410,28 +1418,15 @@ class TicketController extends Controller
     // "user" (assignedTo) in particular was missing entirely before, which
     // would have silently blanked the "Zugewiesen an" name at the top of
     // the page - the same bug already found and fixed on Handwerk/Show.vue.
-    $ticket = Ticket::with([
-      'subUser',
-      'user',
-      'invitem.invroom.location.place',
-      'printer.invroom.location.place',
-      'pcs.invroom.location.place',
-      'location.place',
-      'room',
-      'gart',
-      'replication',
-      'forwardOnUser',
-      'forwardFromUser',
-      'ticket_status',
-      'ticket_priority',
-      'comments',
-    ])->withTrashed()->findOrFail($id);
+    // (the list lives in App\Support\TicketViewData::RELATIONS since 2026-11-26,
+    // shared with "IT-Tickets je Standort")
+    $ticket = Ticket::with([...TicketViewData::RELATIONS, 'comments'])->withTrashed()->findOrFail($id);
     // Same derivation the old $blade_name used, minus the view-path prefix -
     // see resources/js/lib/ticketViewFields.ts's doc comment for how this
     // key drives the Vue side (33 of the 35 old per-type partials collapsed
     // into one data table there, same approach as Handwerk's
     // ITEM_GROUPS_BY_TYPE).
-    $viewKey = str_replace(' ', '', strtolower($ticket->problem_type)) . 'ticket';
+    $viewKey = TicketViewData::viewKey($ticket);
     // Opening the ticket = seen: every unread notification about THIS IT
     // ticket (new, assigned, Erledigt, comments, reminders) is marked read.
     NotificationLookup::markReadFor($user, 'ticket', $id);
@@ -1448,33 +1443,8 @@ class TicketController extends Controller
       ? $ticket->participant_required_at->format('d-m-Y')
       : null;
 
-    // AD room / computer (AD switch step 3, 2026-10-09). The page shows these
-    // and falls back to the old inventory room / device when they are empty.
-    $ad = [
-      'computer' => \App\Support\AdLocation::computer($ticket->ad_computer_id),
-      'room' => \App\Support\AdLocation::room($ticket->ad_room_id),
-      // devices that are not in AD (phone, beamer, printer): AD room of their old room
-      'itemRoom' => \App\Support\AdLocation::room(optional(optional($ticket->invitem)->invroom)->ad_ou_id),
-      'printerRoom' => \App\Support\AdLocation::room(optional(optional($ticket->printer)->invroom)->ad_ou_id),
-      // move target (PC / printer / phone "Standort ändern"), step 4
-      'targetRoom' => \App\Support\AdLocation::room($ticket->ad_target_room_id),
-      // PCs of "PC Standort ändern": AD name, else the old item (rows can have either)
-      'pcList' => DB::table('ticket_pcs')->where('ticket_id', $ticket->id)->orderBy('id')
-        ->get(['inv_item_id', 'ad_computer_id', 'ad_device_id'])
-        ->map(function ($row) use ($ticket) {
-          $adPc = \App\Support\AdLocation::computer($row->ad_computer_id);
-          $userPc = $adPc ? null : \App\Support\AdLocation::device($row->ad_device_id);
-          $old = $ticket->pcs->firstWhere('id', $row->inv_item_id);
-
-          return [
-            'name' => $adPc['name'] ?? ($userPc ? $userPc['name'].' (vom Benutzer angegeben)' : ($old->gname ?? $old->invnr ?? '?')),
-            'deleted' => $adPc['deleted'] ?? ($userPc['deleted'] ?? false),
-          ];
-        })->values(),
-      // devices added in the app ("Gerät hinzufügen", 2026-10-09)
-      'device' => \App\Support\AdLocation::device($ticket->ad_device_id),
-      'pcDevice' => \App\Support\AdLocation::device($ticket->ad_pc_device_id),
-    ];
+    // AD room / computer (AD switch step 3, 2026-10-09), App\Support\TicketViewData
+    $ad = TicketViewData::ad($ticket);
 
     // "Neuer Mitarbeiter": the Windows password the Erledigt-2 mail will send
     // (Einstellungen > Neuer Mitarbeiter) - IT only, warning when it wasn't
@@ -1492,8 +1462,19 @@ class TicketController extends Controller
     $watchers = TicketWatchers::forPage($ticket);
     $canEditWatchers = (int) $ticket->submitter === (int) $user->id;
     $watcherOptions = $canEditWatchers ? TicketWatchers::options((int) $ticket->submitter) : [];
+    // internal comments Controlling <-> IT (2026-11-26): only for IT staff and
+    // Controlling - null for everyone else (creator, Beteiligte), so the box
+    // and its content never reach their browser
+    $controllingComments = \App\Support\ControllingComments::allowed($user)
+      ? \App\Support\ControllingComments::forTicket($ticket, (int) $user->id)
+      : null;
+
+    // "Bis: unbekannt" (2026-11-27): creator / Super_Admin may enter the Bis date here
+    $canSetForwardEnd = \App\Support\ForwardingEnd::canSet($ticket, $user);
 
     return Inertia::render('Tickets/Show', compact(
+      'canSetForwardEnd',
+      'controllingComments',
       'watchers',
       'canEditWatchers',
       'watcherOptions',

@@ -24,6 +24,10 @@ import type { BreadcrumbItem } from '@/types';
  *   form.transform(), since store() validates `date_format:d-m-Y` - no
  *   backend change. store()'s own "Bis before Benötigt ab" check still
  *   runs and its error is shown under the field.
+ * - "Unbekannt" (2026-11-27): when it is not clear when the colleague is
+ *   back, the Bis date is switched off and the ticket is saved without it
+ *   (forward_to_unknown). Creator, Sekretariat of the Standort and Super_Admin
+ *   enter it later (ticket page / Dashboard, App\Support\ForwardingEnd).
  */
 
 type ForwardUser = { id: number; label: string };
@@ -64,6 +68,7 @@ const form = useForm({
     forward_from: props.currentUserId as string | number,
     forward_required_at: today,
     forward_to_at: today,
+    forward_to_unknown: false,
     notizen: '',
 });
 
@@ -82,7 +87,8 @@ function submit() {
         .transform((data) => ({
             ...data,
             forward_required_at: isoToDmy(data.forward_required_at),
-            forward_to_at: isoToDmy(data.forward_to_at),
+            // "Unbekannt": no Bis date at all
+            forward_to_at: data.forward_to_unknown ? '' : isoToDmy(data.forward_to_at),
         }))
         .post('/form_store');
 }
@@ -127,16 +133,25 @@ function submit() {
                         <p v-if="form.errors.forward_required_at" class="text-destructive text-xs">{{ form.errors.forward_required_at }}</p>
                     </div>
                     <div class="flex flex-col gap-1">
-                        <label class="text-sm font-medium">Bis <span class="text-muted-foreground">*</span></label>
+                        <label class="text-sm font-medium">Bis <span v-if="!form.forward_to_unknown" class="text-muted-foreground">*</span></label>
                         <input
                             v-model="form.forward_to_at"
                             type="date"
                             :min="form.forward_required_at || today"
-                            required
-                            class="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                            :required="!form.forward_to_unknown"
+                            :disabled="form.forward_to_unknown"
+                            class="border-input bg-background h-9 rounded-md border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                         />
                         <p class="text-primary text-xs">
                             Zur Aufhebung ist kein Ticket erforderlich, die Weiterleitung wird nach dem angegebenen Datum entfernt.
+                        </p>
+                        <label class="mt-1 inline-flex w-fit cursor-pointer items-center gap-2 text-sm">
+                            <input v-model="form.forward_to_unknown" type="checkbox" class="size-4" />
+                            Unbekannt
+                        </label>
+                        <p v-if="form.forward_to_unknown" class="text-muted-foreground text-xs">
+                            Das Ticket wird ohne Bis-Datum gespeichert. Sie (als Ersteller), das Sekretariat Ihres Standorts oder die IT können das
+                            Datum später im Ticket oder auf dem Dashboard eintragen.
                         </p>
                         <p v-if="form.errors.forward_to_at" class="text-destructive text-xs">{{ form.errors.forward_to_at }}</p>
                     </div>

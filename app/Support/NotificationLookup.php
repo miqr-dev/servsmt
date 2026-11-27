@@ -65,6 +65,7 @@ class NotificationLookup
      *              CommentNotification with type "ticket" (or no type - old rows)
      *   handwerk : HandwerkNotification (id), CommentNotification type "handwerk"
      *   korso    : KorsoNotification (korso_id), CommentNotification type "korso"
+     *   ticket / controlling : ControllingCommentNotification (id) by its target (2026-11-26)
      *
      * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Relations\Relation  $query
      */
@@ -104,6 +105,9 @@ class NotificationLookup
                         return $kind === 'korso' && $is('korso_id');
                     case 'CommentNotification':
                         return $is('id') && strtolower($data['type'] ?? 'ticket') === $kind;
+                    case 'ControllingCommentNotification':
+                        // 2026-11-26: kind "ticket" (IT recipients) or "controlling"
+                        return $is('id') && ($data['target'] ?? 'ticket') === $kind;
                     default:
                         return false;
                 }

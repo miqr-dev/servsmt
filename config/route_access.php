@@ -51,6 +51,10 @@ return [
     'ticket.delete2/{myTicket}' => $IT_ADMIN,     // Erledigt 2 (Neuer Mitarbeiter)
     'ticket.force_delete/{id}' => null,           // owner or IT admin - checked in controller (2026-11-03)
     'ticket/{ticket}/watchers' => null,           // Beteiligte: creator only - checked in controller (2026-11-12)
+    'ticket/{ticket}/forward-end' => null,        // "Bis: unbekannt" eintragen: creator / Sekretariat / Super_Admin - controller (2026-11-27)
+    'controlling/tickets/*' => 'Controlling|Super_Admin|admin',  // internal comments Controlling <-> IT (2026-11-26)
+    'controlling/comments/*' => 'Controlling|Super_Admin|admin', // delete own internal comment
+    'controlling/*' => 'Controlling',             // IT-Tickets je Standort, read only (2026-11-26); Super_Admin passes too
     'ticket/assignTo' => $IT_ADMIN,
     'ticket/priority' => $IT_ADMIN,
     'ticket/status' => $IT_ADMIN,
@@ -187,6 +191,7 @@ return [
     'benutzer-suche' => $SUPER,                    // Rollen & Berechtigungen > Benutzer-Suche (2026-10-12)
     'handwerk-zustaendigkeiten*' => $SUPER,        // Rollen & Berechtigungen > Handwerk (2026-10-02)
     'korso-zustaendigkeiten*' => $SUPER,           // Rollen & Berechtigungen > Korso (2026-10-02)
+    'it-zustaendigkeiten*' => $SUPER,              // Rollen & Berechtigungen > IT: Controlling members (2026-11-26)
     'role-members/*' => $SUPER,                    // add/remove role members on those pages
     'licenses*' => 'Super_Admin',                 // Lizenzen: Super_Admin only (2026-09-29)
     'terminations*' => $HR,

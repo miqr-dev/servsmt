@@ -177,6 +177,8 @@ Route::group(['middleware' => ['auth', 'role:Super_Admin']], function () {
   Route::delete('handwerk-zustaendigkeiten/{user}', 'HandwerkResponsibilityController@destroy')->name('handwerk.responsibilities.destroy');
   // Rollen & Berechtigungen > Korso + add/remove members of RoleMembers::MANAGED roles
   Route::get('korso-zustaendigkeiten', 'KorsoResponsibilityController@index')->name('korso.responsibilities');
+  // Rollen & Berechtigungen > IT: members of Controlling (2026-11-26)
+  Route::get('it-zustaendigkeiten', 'ItResponsibilityController@index')->name('it.responsibilities');
   Route::get('rollen-uebersicht', 'RoleOverviewController@index')->name('roles.overview'); // Rollen & Berechtigungen > Übersicht (2026-10-11)
   Route::get('benutzer-suche', 'UserSearchController@index')->name('users.search'); // Rollen & Berechtigungen > Benutzer-Suche (2026-10-12)
   Route::post('role-members/{role}', 'RoleMemberController@store')->name('role-members.store');
@@ -434,6 +436,14 @@ Route::get('/ticket/{myTicket}', 'TicketController@show')->name('ticket.show');
 Route::post('/ticket.delete/{myTicket}', 'TicketController@destroy')->name('ticket.delete');
 Route::post('/ticket.delete2/{myTicket}', 'TicketController@mitarbeitersave')->name('ticket.delete2');
 Route::post('/ticket.restore/{myTicket}', 'TicketController@restore')->name('ticket.restore');
+// IT-Tickets je Standort: role Controlling + Super_Admin (route_access, 2026-11-26)
+Route::get('/controlling/it-tickets', 'ControllingController@itTickets')->name('controlling.it_tickets');
+Route::get('/controlling/it-tickets/ticket/{ticket}', 'ControllingController@showTicket')->name('controlling.it_tickets.ticket'); // mail links
+// internal comments Controlling <-> IT (IT staff + Controlling, route_access + controller)
+Route::post('/controlling/tickets/{ticket}/comments', 'ControllingCommentController@store')->name('controlling.comments.store');
+Route::post('/controlling/comments/{comment}/delete', 'ControllingCommentController@destroy')->name('controlling.comments.destroy');
+// E-Mail-Weiterleitung "Bis: unbekannt": enter the Bis date later (creator / Sekretariat / Super_Admin, 2026-11-27)
+Route::post('/ticket/{ticket}/forward-end', 'ForwardingEndController@update')->name('ticket.forward_end');
 // Beteiligte of an IT ticket, creator only (2026-11-12)
 Route::post('/ticket/{ticket}/watchers', 'TicketWatcherController@update')->name('ticket.watchers');
 Route::post('/ticket/assignTo', 'TicketController@assignedTo')->name('ticket.assignedTo');

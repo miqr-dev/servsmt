@@ -5,6 +5,7 @@ import TableHeadCell from '@/components/table/TableHeadCell.vue';
 import TablePagination from '@/components/table/TablePagination.vue';
 import TableToolbar from '@/components/table/TableToolbar.vue';
 import { useDataTable, type DataTableColumn } from '@/composables/useDataTable';
+import ForwardEndPicker from '@/components/tickets/ForwardEndPicker.vue';
 
 /**
  * Super_Admin boxes of the unified Dashboard (pages/Home.vue), moved here
@@ -24,6 +25,8 @@ type ForwardingTicketRow = {
     forward_on: string | null;
     forward_required_at: string | null;
     forward_to_at: string | null;
+    /** "Bis: unbekannt" (2026-11-27): no Bis date yet, never überfällig */
+    forward_to_unknown?: boolean;
     forward_removed_at: string | null;
     done_by: string | null;
     created_at: string | null;
@@ -63,6 +66,15 @@ function isOverdue(ticket: ForwardingTicketRow): boolean {
     return !!ticket.forward_to_at && new Date(ticket.forward_to_at) < new Date();
 }
 
+function isEndUnknown(ticket: ForwardingTicketRow): boolean {
+    return !ticket.forward_to_at && !!ticket.forward_to_unknown;
+}
+
+function statusLabel(ticket: ForwardingTicketRow): string {
+    if (isEndUnknown(ticket)) return 'Bis unbekannt';
+    return isOverdue(ticket) ? 'Überfällig' : 'Aktiv';
+}
+
 function markForwardingRemoved(ticket: ForwardingTicketRow) {
     router.post(`/ticket/${ticket.id}/forwarding-removed`, {}, { preserveScroll: true });
 }
@@ -73,7 +85,7 @@ const ACTIVE_FORWARDING_COLUMNS: DataTableColumn<ForwardingTicketRow>[] = [
     { key: 'on', value: (t) => personLabel(t.forwardOnUser, t.forward_on) },
     { key: 'forward_required_at', searchable: false },
     { key: 'forward_to_at', searchable: false },
-    { key: 'status', value: (t) => (isOverdue(t) ? 'Überfällig' : 'Aktiv') },
+    { key: 'status', value: (t) => statusLabel(t) },
     { key: 'submitter', value: (t) => personLabel(t.subUser, null) },
     { key: 'actions', sortable: false, searchable: false },
 ];
@@ -177,18 +189,25 @@ const historyForwardingTable = reactive(useDataTable(historyForwarding, HISTORY_
                                     {{ formatDate(ticket.forward_required_at) }}
                                 </td>
                                 <td class="p-3">
-                                    {{ formatDate(ticket.forward_to_at) }}
+                                    <!-- "Bis: unbekannt": Super_Admin may enter the date here (2026-11-27) -->
+                                    <div v-if="isEndUnknown(ticket)" class="flex flex-col items-start gap-1">
+                                        <span class="font-medium text-sky-700 dark:text-sky-300">unbekannt</span>
+                                        <ForwardEndPicker :ticket-id="ticket.id" :start="ticket.forward_required_at" />
+                                    </div>
+                                    <template v-else>{{ formatDate(ticket.forward_to_at) }}</template>
                                 </td>
                                 <td class="p-3">
                                     <span
                                         class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
                                         :class="
-                                            isOverdue(ticket)
-                                                ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                                            isEndUnknown(ticket)
+                                                ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'
+                                                : isOverdue(ticket)
+                                                  ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
                                         "
                                     >
-                                        {{ isOverdue(ticket) ? 'Überfällig' : 'Aktiv' }}
+                                        {{ statusLabel(ticket) }}
                                     </span>
                                 </td>
                                 <td class="p-3">

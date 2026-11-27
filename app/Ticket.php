@@ -30,6 +30,8 @@ class Ticket extends Model
     'participant_required_at' => 'datetime',
     'forward_required_at' => 'datetime',
     'forward_to_at' => 'datetime',
+    'forward_to_unknown' => 'boolean', // "Bis: unbekannt" (2026-11-27, App\Support\ForwardingEnd)
+    'forward_to_set_at' => 'datetime',
     'forward_removed_at' => 'datetime',
     'employee_required_at' => 'datetime',
     'employee_finish_at' => 'datetime',
@@ -53,6 +55,15 @@ class Ticket extends Model
   public function watchers()
   {
     return $this->belongsToMany('App\User', 'ticket_watchers', 'ticket_id', 'user_id')->withTimestamps();
+  }
+
+  /**
+   * Internal comments between Controlling and IT (2026-11-26,
+   * App\Support\ControllingComments) - never shown to the creator.
+   */
+  public function controllingComments()
+  {
+    return $this->hasMany('App\TicketControllingComment', 'ticket_id')->orderBy('created_at')->orderBy('id');
   }
 
   /**
@@ -140,6 +151,12 @@ class Ticket extends Model
   public function forwardRemovedByUser()
   {
     return $this->belongsTo('App\User', 'forward_removed_by', 'id')->withTrashed();
+  }
+
+  /** who entered the Bis date later ("Bis: unbekannt", 2026-11-27) */
+  public function forwardToSetByUser()
+  {
+    return $this->belongsTo('App\User', 'forward_to_set_by', 'id')->withTrashed();
   }
 
 

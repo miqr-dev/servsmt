@@ -71,7 +71,7 @@ class RoleOverview
                 'Benachrichtigungen und „Zuweisen“-Listen von Handwerk und Korso bekommt ein Super_Admin nur, wenn ihm die Rolle dort wirklich zugewiesen ist.',
             ],
             'assign' => 'Benutzer › Bearbeiten',
-            'menu' => ['Einstellungen', 'Inventar', 'Ticket (Offen, Erledigt, Meine Tickets)', 'Korso Dashboard', 'Handwerkaufgaben', 'Übungsfirmen', 'Rollen & Berechtigungen', 'Teilnehmer Liste', 'Mitarbeiter Liste', 'Kündigungen', 'Lizenzen', 'E-Mail-Weiterleitungen', 'AD Räume & Computer'],
+            'menu' => ['Einstellungen', 'Inventar', 'Ticket (Offen, Erledigt, Meine Tickets)', 'IT-Tickets je Standort', 'Korso Dashboard', 'Handwerkaufgaben', 'Übungsfirmen', 'Rollen & Berechtigungen', 'Teilnehmer Liste', 'Mitarbeiter Liste', 'Kündigungen', 'Lizenzen', 'E-Mail-Weiterleitungen', 'AD Räume & Computer'],
             'queried' => 'IT-Benachrichtigungen und „Zuweisen“ der IT-Tickets',
         ],
         'Verwaltung' => [
@@ -95,6 +95,18 @@ class RoleOverview
             ],
             'assign' => 'Benutzer › Bearbeiten',
             'menu' => ['Ticket (Offen, Erledigt, Meine Tickets)', 'Handwerkaufgaben', 'AD Räume & Computer'],
+        ],
+        'Controlling' => [
+            'group' => 'it',
+            'kind' => 'rights',
+            'summary' => 'IT-Tickets je Standort: alle offenen IT-Tickets nach Stadt (mit Anzahl, inkl. Vor Ort) als Karten, nur ansehen.',
+            'notes' => [
+                'Kann die Tickets dort nur lesen, nicht öffnen oder bearbeiten (die Ticketseite bleibt IT und Ersteller vorbehalten).',
+                'Mitglieder vergibt nur Super_Admin (Rollen & Berechtigungen › IT).',
+            ],
+            'assign' => 'Rollen & Berechtigungen › IT',
+            'menu' => ['IT-Tickets je Standort'],
+            'queried' => 'Rollen & Berechtigungen › IT',
         ],
         'Sekretariat' => [
             'group' => 'standort',
@@ -263,6 +275,7 @@ class RoleOverview
             ['area' => 'it', 'label' => 'E-Mail-Weiterleitung als entfernt markieren', 'route' => ['POST', 'ticket/{ticketId}/forwarding-removed']],
             ['area' => 'it', 'label' => 'IT-Ticket endgültig löschen', 'roles' => ['admin'], 'others' => 'Ersteller: das eigene Ticket (Meine Tickets)'],
             ['area' => 'it', 'label' => 'Offene Tickets einer Stadt als PDF', 'route' => ['GET', 'city/{city}/tickets/pdf']],
+            ['area' => 'it', 'label' => 'IT-Tickets je Standort: alle offenen Tickets nach Stadt als Karten (nur ansehen)', 'route' => ['GET', 'controlling/it-tickets']],
 
             // ─── Handwerk ────────────────────────────────────────────────
             ['area' => 'handwerk', 'label' => 'Handwerk-Ticket erstellen (alle Formulare), eigene Liste', 'route' => ['GET', 'handwerk']],

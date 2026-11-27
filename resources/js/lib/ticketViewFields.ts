@@ -155,6 +155,11 @@ export interface TicketDetail {
     user_other_username: string | null;
     forward_required_at: string | null;
     forward_to_at: string | null;
+    /** "Bis: unbekannt" ticked in the form (2026-11-27) */
+    forward_to_unknown?: boolean;
+    /** Bis entered later: when / by whom */
+    forward_to_set_at?: string | null;
+    forwardToSetByUser?: { vorname: string | null; name: string | null; username: string | null } | null;
     cancelForward: boolean;
     current_tel_name: string | null;
     new_tel_name: string | null;
@@ -374,7 +379,16 @@ export const TICKET_VIEW_GROUPS: Record<string, TicketViewGroup> = {
             },
             {
                 label: 'Bis',
-                value: ({ ticket: t }) => (t.forward_to_at ? formattedDate(t.forward_to_at) : '-'),
+                // "unbekannt" until entered; a later entry shows who did it (2026-11-27)
+                value: ({ ticket: t }) =>
+                    t.forward_to_at
+                        ? formattedDate(t.forward_to_at) +
+                          (t.forward_to_set_at
+                              ? ` (nachgetragen${t.forwardToSetByUser ? ' von ' + ([t.forwardToSetByUser.vorname, t.forwardToSetByUser.name].filter(Boolean).join(' ') || t.forwardToSetByUser.username) : ''} am ${formattedDate(t.forward_to_set_at)})`
+                              : '')
+                        : t.forward_to_unknown
+                          ? 'unbekannt'
+                          : '-',
                 valueClass: 'text-blue-600 dark:text-blue-400',
                 row: 'zeitraum',
             },

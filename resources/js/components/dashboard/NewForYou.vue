@@ -12,7 +12,7 @@ import { computed, ref } from 'vue';
  */
 export type FeedGroup = {
     key: string;
-    kind: 'ticket' | 'handwerk' | 'korso' | 'other';
+    kind: 'ticket' | 'handwerk' | 'korso' | 'controlling' | 'other';
     id: number | null;
     title: string | null;
     events: string[];
@@ -32,6 +32,8 @@ const KIND: Record<FeedGroup['kind'], { label: string; cls: string }> = {
     ticket: { label: 'IT', cls: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200' },
     handwerk: { label: 'Handwerk', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' },
     korso: { label: 'Korso', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' },
+    // internal comments Controlling <-> IT, for Controlling members (2026-11-26)
+    controlling: { label: 'Controlling', cls: 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200' },
     other: { label: 'Info', cls: 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300' },
 };
 

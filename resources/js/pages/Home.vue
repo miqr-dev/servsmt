@@ -26,6 +26,7 @@ import LicensesBox, { type LicenseRow } from '@/components/dashboard/LicensesBox
 import EmployeeLookup from '@/components/dashboard/EmployeeLookup.vue';
 import NewForYou, { type FeedGroup } from '@/components/dashboard/NewForYou.vue';
 import TerminationsBox, { type TerminationRow } from '@/components/dashboard/TerminationsBox.vue';
+import ForwardEndPicker from '@/components/tickets/ForwardEndPicker.vue';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { Auth, BreadcrumbItem } from '@/types';
@@ -41,11 +42,16 @@ import type { Auth, BreadcrumbItem } from '@/types';
 
 type Forwarding = {
     id: number;
-    direction: 'out' | 'in';
+    /** created: the user only requested it for someone else (2026-11-27) */
+    direction: 'out' | 'in' | 'created';
     from: string;
     to: string;
     start: string;
-    end: string;
+    /** null while "Bis: unbekannt" (2026-11-27) */
+    end: string | null;
+    endUnknown?: boolean;
+    /** creator / Sekretariat of the Standort / Super_Admin may enter the Bis date */
+    canSetEnd?: boolean;
     active: boolean;
     own?: boolean;
 };
@@ -484,7 +490,11 @@ const SHORTCUTS = [
                                                     </td>
                                                     <td class="text-muted-foreground px-4 py-2 align-top whitespace-nowrap">
                                                         {{ fmt(f.start) }} –
-                                                        {{ fmt(f.end) }}
+                                                        <template v-if="f.end">{{ fmt(f.end) }}</template>
+                                                        <span v-else class="font-medium text-sky-700 dark:text-sky-300">unbekannt</span>
+                                                        <span v-if="f.canSetEnd" class="mt-1 block whitespace-normal">
+                                                            <ForwardEndPicker :ticket-id="f.id" :start="f.start" />
+                                                        </span>
                                                         <span
                                                             class="mt-1 block text-xs sm:hidden"
                                                             :class="f.active ? 'text-emerald-600' : 'text-amber-600'"
@@ -658,8 +668,14 @@ const SHORTCUTS = [
                                                             : 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200'
                                                     "
                                                 >
-                                                    <component :is="f.direction === 'out' ? Forward : Inbox" class="size-3" />
-                                                    {{ f.direction === 'out' ? 'Meine E-Mails werden weitergeleitet' : 'Ich erhalte Weiterleitung' }}
+                                                    <component :is="f.direction === 'in' ? Inbox : Forward" class="size-3" />
+                                                    {{
+                                                        f.direction === 'out'
+                                                            ? 'Meine E-Mails werden weitergeleitet'
+                                                            : f.direction === 'in'
+                                                              ? 'Ich erhalte Weiterleitung'
+                                                              : 'Von mir beantragt'
+                                                    }}
                                                 </span>
                                                 <span
                                                     class="rounded-full px-2 py-0.5 font-medium"
@@ -679,9 +695,12 @@ const SHORTCUTS = [
                                                 <span class="font-medium">{{ f.to }}</span>
                                             </div>
 
-                                            <div class="text-muted-foreground flex items-center gap-1.5 text-sm">
+                                            <div class="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm">
                                                 <CalendarRange class="size-4" />
-                                                vom {{ fmt(f.start) }} bis {{ fmt(f.end) }}
+                                                vom {{ fmt(f.start) }} bis
+                                                <template v-if="f.end">{{ fmt(f.end) }}</template>
+                                                <span v-else class="font-medium text-sky-700 dark:text-sky-300">unbekannt</span>
+                                                <ForwardEndPicker v-if="f.canSetEnd" :ticket-id="f.id" :start="f.start" class="ml-1" />
                                             </div>
                                         </li>
                                     </ul>

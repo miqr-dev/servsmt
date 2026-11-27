@@ -199,6 +199,7 @@ function notesOf(c: Capability): { role: string; note: string }[] {
 function assignHref(assign: string): string | null {
     if (assign.includes('Rollen & Berechtigungen › Handwerk')) return '/handwerk-zustaendigkeiten';
     if (assign.includes('Rollen & Berechtigungen › Korso')) return '/korso-zustaendigkeiten';
+    if (assign.includes('Rollen & Berechtigungen › IT')) return '/it-zustaendigkeiten';
     if (assign.includes('Benutzer')) return '/users';
 
     return null;
@@ -380,6 +381,7 @@ onMounted(() => {
                 <Link href="/users" class="border-border hover:bg-accent inline-flex h-9 items-center rounded-md border px-3 text-sm">Benutzer</Link>
                 <Link href="/handwerk-zustaendigkeiten" class="border-border hover:bg-accent inline-flex h-9 items-center rounded-md border px-3 text-sm">Handwerk</Link>
                 <Link href="/korso-zustaendigkeiten" class="border-border hover:bg-accent inline-flex h-9 items-center rounded-md border px-3 text-sm">Korso</Link>
+                <Link href="/it-zustaendigkeiten" class="border-border hover:bg-accent inline-flex h-9 items-center rounded-md border px-3 text-sm">IT</Link>
             </div>
         </div>
 

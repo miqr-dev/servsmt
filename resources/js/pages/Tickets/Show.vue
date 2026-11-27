@@ -11,9 +11,12 @@ import BackButton from '@/components/BackButton.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { copyText } from '@/lib/clipboard';
 import CommentThread from '@/components/CommentThread.vue';
+import ControllingComments, { type ControllingComment } from '@/components/tickets/ControllingComments.vue';
+import ForwardEndPicker from '@/components/tickets/ForwardEndPicker.vue';
 import MultiCombobox, { type MultiOption } from '@/components/ui/combobox/MultiCombobox.vue';
 import type { CommentItem } from '@/components/CommentThread.vue';
-import { TICKET_VIEW_GROUPS, type AdContext, type Participant, type TicketDetail, type TicketViewContext } from '@/lib/ticketViewFields';
+import TicketTypeFields from '@/components/tickets/TicketTypeFields.vue';
+import type { AdContext, Participant, TicketDetail } from '@/lib/ticketViewFields';
 import type { Auth, BreadcrumbItem } from '@/types';
 
 /**
@@ -74,6 +77,10 @@ const props = defineProps<{
     canEditWatchers: boolean;
     /** every active user except the creator (only sent to the creator) */
     watcherOptions: MultiOption[];
+    /** internal comments Controlling <-> IT (2026-11-26); null unless IT staff / Controlling */
+    controllingComments?: ControllingComment[] | null;
+    /** E-Mail-Weiterleitung "Bis: unbekannt": the user may enter the Bis date (creator / Super_Admin, 2026-11-27) */
+    canSetForwardEnd?: boolean;
 }>();
 
 defineOptions({
@@ -200,28 +207,8 @@ async function saveWatchers() {
 // Reminder button + modal removed 2026-10-12 (the reminder mail was English and
 // failed for deleted tickets); a global reminder comes later.
 
-// --- dynamic per-type fields (33 of 35 types - see ticketViewFields.ts) ---
-
-const viewContext = computed<TicketViewContext>(() => ({
-    ticket: props.ticket,
-    telNewRoom: props.telNewRoom,
-    telNewAddress: props.telNewAddress,
-    ad: props.ad,
-}));
-const viewGroup = computed(() => TICKET_VIEW_GROUPS[props.viewKey] ?? null);
-const groupHeading = computed(() => viewGroup.value?.heading?.(viewContext.value) ?? props.ticket.problem_type);
-const visibleFlags = computed(() => (viewGroup.value?.flags ?? []).filter((f) => isChecked(props.ticket[f.key])));
-/** stacked groups: one line per field, fields with the same `row` key side by side */
-const stackedRows = computed(() => {
-    const rows: { key: string; fields: NonNullable<typeof viewGroup.value>['fields'] }[] = [];
-    (viewGroup.value?.fields ?? []).forEach((field, i) => {
-        const last = rows[rows.length - 1];
-        if (field.row && last?.key === field.row) last.fields.push(field);
-        else rows.push({ key: field.row ?? `f${i}`, fields: [field] });
-    });
-
-    return rows;
-});
+// --- dynamic per-type fields (33 of 35 types - see ticketViewFields.ts):
+// components/tickets/TicketTypeFields.vue (shared with Controlling/ItTickets.vue, 2026-11-26) ---
 
 // --- neuermitarbeiterticket (editable username/password/email, one-off layout) ---
 
@@ -645,34 +632,15 @@ async function deleteParticipant(participant: Participant) {
                 </div>
 
                 <!-- Every other type: the shared data-driven field list -->
-                <div v-else class="flex flex-col gap-3">
-                    <h4 class="ticket_header text-center font-semibold">{{ groupHeading }}</h4>
-                    <!-- stacked (e.g. E-Mail-Weiterleitung): one below the other -->
-                    <div v-if="viewGroup?.stacked" class="flex flex-col gap-3">
-                        <div v-for="row in stackedRows" :key="row.key" class="flex flex-wrap gap-x-12 gap-y-3">
-                            <div v-for="field in row.fields" :key="field.label">
-                                <span class="text-muted-foreground text-xs">{{ field.label }}</span>
-                                <p class="font-medium" :class="field.valueClass">{{ field.value(viewContext) }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div v-else-if="viewGroup" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div v-for="field in viewGroup.fields" :key="field.label">
-                            <span class="text-muted-foreground text-xs">{{ field.label }}</span>
-                            <p class="font-medium" :class="field.valueClass">{{ field.value(viewContext) }}</p>
-                        </div>
-                    </div>
-                    <template v-if="viewGroup?.warning && ticket[viewGroup.warning.key]">
-                        <p class="text-destructive text-lg font-bold">{{ viewGroup.warning.label }}</p>
-                    </template>
-                    <template v-if="visibleFlags.length">
-                        <strong v-if="viewGroup?.flagsHeading" style="color: #661421">{{ viewGroup.flagsHeading }}</strong>
-                        <div class="flex flex-wrap gap-3">
-                            <span v-for="flag in visibleFlags" :key="flag.label" class="inline-flex items-center gap-1 text-sm font-medium">
-                                {{ flag.label }}
-                            </span>
-                        </div>
-                    </template>
+                <TicketTypeFields v-else :ticket="ticket" :view-key="viewKey" :ad="ad" :tel-new-room="telNewRoom" :tel-new-address="telNewAddress" />
+
+                <!-- E-Mail-Weiterleitung saved with "Bis: unbekannt": enter the date later (2026-11-27) -->
+                <div
+                    v-if="canSetForwardEnd"
+                    class="flex flex-wrap items-center gap-2 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm dark:border-sky-900 dark:bg-sky-950/40"
+                >
+                    <span>Das Bis-Datum ist noch unbekannt. Sobald es feststeht, hier eintragen:</span>
+                    <ForwardEndPicker :ticket-id="ticket.id" :start="ticket.forward_required_at" />
                 </div>
 
                 <div class="border-t pt-3">
@@ -684,6 +652,11 @@ async function deleteParticipant(participant: Participant) {
                 <div class="border-t pt-3">
                     <label class="mb-2 block font-medium">Kommentar</label>
                     <CommentThread model-type="App\Ticket" :model-id="ticket.id" :comments="ticket.comments as CommentItem[]" :is-done="isDone" />
+                </div>
+
+                <!-- internal Controlling <-> IT comments: the server only sends them to IT staff / Controlling -->
+                <div v-if="controllingComments" class="border-t pt-3">
+                    <ControllingComments :ticket-id="ticket.id" :comments="controllingComments" />
                 </div>
             </div>
         </div>

@@ -7,13 +7,13 @@ use Illuminate\Support\Collection;
 
 /**
  * Roles whose members can be added / removed directly on the
- * Rollen & Berechtigungen > Handwerk / Korso pages (RoleMemberController,
+ * Rollen & Berechtigungen > Handwerk / Korso / IT pages (RoleMemberController,
  * components/RoleMembersCard.vue). Only these - everything else stays in
- * Benutzer > Bearbeiten.
+ * Benutzer > Bearbeiten. Controlling (IT page) since 2026-11-26.
  */
 class RoleMembers
 {
-    public const MANAGED = ['Handwerk_verwaltung', 'Korso_verwaltung', 'Korso_Admin', 'Printmarketing', 'Onlinemarketing'];
+    public const MANAGED = ['Handwerk_verwaltung', 'Korso_verwaltung', 'Korso_Admin', 'Printmarketing', 'Onlinemarketing', 'Controlling'];
 
     /** Users that really have the role (Super_Admin is not listed implicitly). */
     public static function of(string $role): Collection

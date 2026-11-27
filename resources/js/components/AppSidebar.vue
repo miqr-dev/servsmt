@@ -12,6 +12,7 @@ import {
     LayoutDashboard,
     ListChecks,
     LayoutGrid,
+    MapPin,
     Network,
     Settings,
     ShieldCheck,
@@ -84,6 +85,8 @@ const ticketItems: NavItem[] = [
         ],
     },
     { title: 'Meine Tickets', href: '/usertickets', icon: ListChecks, hideForRoles: IT_ADMIN_ROLES },
+    // Open IT tickets per city, read only (2026-11-26). Super_Admin has every role name.
+    { title: 'IT-Tickets je Standort', href: '/controlling/it-tickets', icon: MapPin, roles: ['Controlling'] },
     { title: 'IT Ticket', href: '/ticket.index', icon: TicketIcon },
     { title: 'Korso Ticket', href: '/korso', icon: Users },
     // The Korso ticket queue. The old app reached it via a "K" icon in the top
@@ -126,6 +129,7 @@ const adminItems: NavItem[] = [
             { title: 'Benutzer-Suche', href: '/benutzer-suche' },
             { title: 'Handwerk', href: '/handwerk-zustaendigkeiten' },
             { title: 'Korso', href: '/korso-zustaendigkeiten' },
+            { title: 'IT', href: '/it-zustaendigkeiten' },
         ],
     },
     { title: 'Teilnehmer Liste', href: '/participants', icon: UsersRound, roles: ['Super_Admin', 'Teilnehmer_Info', 'Sekretariat'] },

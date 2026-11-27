@@ -9,7 +9,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Add / remove members of the roles in RoleMembers::MANAGED from the
- * Rollen & Berechtigungen > Handwerk / Korso pages. Super_Admin only
+ * Rollen & Berechtigungen > Handwerk / Korso / IT pages. Super_Admin only
  * (role:Super_Admin route group + route_access).
  */
 class RoleMemberController extends Controller

@@ -53,6 +53,9 @@ class NotificationFeed
                 $type = strtolower($d['type'] ?? 'ticket');
 
                 return [in_array($type, ['ticket', 'handwerk', 'korso'], true) ? $type : 'ticket', $d['id'] ?? null];
+            case 'ControllingCommentNotification':
+                // 2026-11-26: IT -> the ticket page, Controlling -> "IT-Tickets je Standort"
+                return [($d['target'] ?? 'ticket') === 'controlling' ? 'controlling' : 'ticket', $d['id'] ?? null];
             default:
                 return ['other', null];
         }
@@ -130,7 +133,7 @@ class NotificationFeed
         }
 
         // Fill missing titles (comment-only groups) from the records, in 3 queries.
-        foreach (['ticket' => Ticket::class, 'handwerk' => Handwerk::class, 'korso' => Korso::class] as $kind => $model) {
+        foreach (['ticket' => Ticket::class, 'handwerk' => Handwerk::class, 'korso' => Korso::class, 'controlling' => Ticket::class] as $kind => $model) {
             $ids = collect($groups)->where('kind', $kind)->whereNull('title')->pluck('id')->filter()->unique()->all();
             if ($ids) {
                 $titles = $model::withTrashed()->whereIn('id', $ids)->pluck('problem_type', 'id');
@@ -143,7 +146,7 @@ class NotificationFeed
             }
         }
 
-        $urls = ['ticket' => '/ticket/', 'handwerk' => '/handwerk/', 'korso' => '/korso/'];
+        $urls = ['ticket' => '/ticket/', 'handwerk' => '/handwerk/', 'korso' => '/korso/', 'controlling' => '/controlling/it-tickets/ticket/'];
 
         return collect($groups)
             ->map(function ($g) use ($urls) {
