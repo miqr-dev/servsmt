@@ -133,7 +133,7 @@ async function remove(c: ControllingComment) {
                 class="inline-flex h-8 items-center gap-1.5 self-end rounded-md bg-violet-700 px-3 text-xs font-medium text-white hover:bg-violet-800 disabled:opacity-50"
             >
                 <Send class="h-3.5 w-3.5" />
-                {{ isIt ? 'An Controlling senden' : 'An die IT senden' }}
+                Senden
             </button>
         </form>
     </section>
