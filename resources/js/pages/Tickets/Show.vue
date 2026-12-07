@@ -11,7 +11,6 @@ import BackButton from '@/components/BackButton.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { copyText } from '@/lib/clipboard';
 import CommentThread from '@/components/CommentThread.vue';
-import ControllingComments, { type ControllingComment } from '@/components/tickets/ControllingComments.vue';
 import ForwardEndPicker from '@/components/tickets/ForwardEndPicker.vue';
 import MultiCombobox, { type MultiOption } from '@/components/ui/combobox/MultiCombobox.vue';
 import type { CommentItem } from '@/components/CommentThread.vue';
@@ -77,8 +76,6 @@ const props = defineProps<{
     canEditWatchers: boolean;
     /** every active user except the creator (only sent to the creator) */
     watcherOptions: MultiOption[];
-    /** internal comments Controlling <-> IT (2026-11-26); null unless IT staff / Controlling */
-    controllingComments?: ControllingComment[] | null;
     /** E-Mail-Weiterleitung "Bis: unbekannt": the user may enter the Bis date (creator / Super_Admin, 2026-11-27) */
     canSetForwardEnd?: boolean;
 }>();
@@ -652,11 +649,6 @@ async function deleteParticipant(participant: Participant) {
                 <div class="border-t pt-3">
                     <label class="mb-2 block font-medium">Kommentar</label>
                     <CommentThread model-type="App\Ticket" :model-id="ticket.id" :comments="ticket.comments as CommentItem[]" :is-done="isDone" />
-                </div>
-
-                <!-- internal Controlling <-> IT comments: the server only sends them to IT staff / Controlling -->
-                <div v-if="controllingComments" class="border-t pt-3">
-                    <ControllingComments :ticket-id="ticket.id" :comments="controllingComments" />
                 </div>
             </div>
         </div>

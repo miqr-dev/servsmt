@@ -1462,19 +1462,14 @@ class TicketController extends Controller
     $watchers = TicketWatchers::forPage($ticket);
     $canEditWatchers = (int) $ticket->submitter === (int) $user->id;
     $watcherOptions = $canEditWatchers ? TicketWatchers::options((int) $ticket->submitter) : [];
-    // internal comments Controlling <-> IT (2026-11-26): only for IT staff and
-    // Controlling - null for everyone else (creator, Beteiligte), so the box
-    // and its content never reach their browser
-    $controllingComments = \App\Support\ControllingComments::allowed($user)
-      ? \App\Support\ControllingComments::forTicket($ticket, (int) $user->id)
-      : null;
+    // (the internal Controlling <-> IT comments are NOT on this page - only on
+    // "IT-Tickets je Standort", decision 2026-12-07)
 
     // "Bis: unbekannt" (2026-11-27): creator / Super_Admin may enter the Bis date here
     $canSetForwardEnd = \App\Support\ForwardingEnd::canSet($ticket, $user);
 
     return Inertia::render('Tickets/Show', compact(
       'canSetForwardEnd',
-      'controllingComments',
       'watchers',
       'canEditWatchers',
       'watcherOptions',

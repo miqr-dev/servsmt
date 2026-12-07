@@ -15,9 +15,10 @@ use Illuminate\Notifications\Notification;
  *
  * Payload: title "Controlling-Kommentar", id (ticket), comment_id,
  * problem_type, comment (plain text), commenter (name), side (it | controlling),
- * target: ticket (IT: link to the ticket page) | controlling (link to the
- * card on "IT-Tickets je Standort"). NotificationFeed / NotificationLookup
- * map it to the kind "ticket" or "controlling" by target.
+ * target: controlling (link to the card on "IT-Tickets je Standort"; since
+ * 2026-12-07 for every recipient, IT too) | ticket (older notifications only:
+ * link to the ticket page). NotificationFeed / NotificationLookup map it to
+ * the kind "controlling" or "ticket" by target.
  *
  * Mail: "[IT #123] PC-Probleme – Kommentar von Controlling (Erika Muster)"
  *       or "… – Antwort der IT (Max Mustermann)".

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { Lock, Send, Trash2 } from '@lucide/vue';
+import { MessagesSquare, Send, Trash2 } from '@lucide/vue';
 import axios from 'axios';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -9,9 +9,9 @@ import type { Auth } from '@/types';
 /**
  * Internal comments between Controlling and IT on one IT ticket (2026-11-26,
  * App\Support\ControllingComments, ControllingCommentController).
- * Used under each card of Controlling/ItTickets.vue and on Tickets/Show.vue
- * (only rendered there for IT staff / Controlling - the server sends no data
- * to anyone else). The creator never sees these comments and gets no mail.
+ * Used only under each card of Controlling/ItTickets.vue (not on the normal
+ * ticket page, decision 2026-12-07). The creator never sees these comments
+ * and gets no mail.
  * Plain text; own comments can be deleted.
  */
 
@@ -88,13 +88,10 @@ async function remove(c: ControllingComment) {
 <template>
     <section class="rounded-lg border border-violet-200 bg-violet-50/60 p-3 dark:border-violet-900 dark:bg-violet-950/30">
         <header class="flex flex-wrap items-center gap-2">
-            <Lock class="h-4 w-4 text-violet-700 dark:text-violet-300" />
-            <h4 class="text-sm font-semibold text-violet-900 dark:text-violet-100">Interne Kommentare: Controlling ↔ IT</h4>
+            <MessagesSquare class="h-4 w-4 text-violet-700 dark:text-violet-300" />
+            <h4 class="text-sm font-semibold text-violet-900 dark:text-violet-100">Interne Kommentare</h4>
             <span v-if="isNew" class="rounded-full bg-violet-600 px-2 py-0.5 text-xs font-semibold text-white">Neu</span>
         </header>
-        <p class="text-muted-foreground mt-1 text-xs">
-            Nur IT und Controlling sehen diese Kommentare. Der Ersteller des Tickets (und die Beteiligten) sehen sie nicht und werden nicht benachrichtigt.
-        </p>
 
         <ul v-if="list.length" class="mt-3 flex flex-col gap-2">
             <li v-for="c in list" :key="c.id" class="bg-background rounded-md border p-2 text-sm">

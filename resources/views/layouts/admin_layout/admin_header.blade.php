@@ -56,16 +56,20 @@
     @endif
     @endauth
   </ul>
-  <!-- <ul class="navbar-nav ml-auto"> 
+  {{-- 2026-12-07: was an HTML comment <!-- -->, but Blade still ran the @if
+       inside it, so every error page (404 etc.) shown to a request without a
+       logged-in user crashed with "Call to a member function hasRole() on null"
+       (a 404 has no session, so auth()->user() is null). Now a Blade comment.
+  <ul class="navbar-nav ml-auto">
       @if(auth()->user()->hasRole('admin') || auth()->user()->hasRole('Super_Admin'))
-       Disable Logout for SSO (windows Authentication) 
+       Disable Logout for SSO (windows Authentication)
        <li class="nav-item d-none d-sm-inline-block">
         <a class="nav-link float-right"  href="{{ route('ticket.opentickets') }}">
           <i class="fas fa-clipboard-list fa-2x"></i>
       </a>
-      </li> 
+      </li>
       @endif
-     </ul> -->
+     </ul> --}}
   @auth
   <ul class="navbar-nav ml-auto">
     <li class="nav-item dropdown">

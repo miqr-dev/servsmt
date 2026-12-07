@@ -11,9 +11,10 @@ use Illuminate\Support\Collection;
 /**
  * Internal comments between Controlling and IT on IT tickets (2026-11-26).
  *
- * Written under each card of "IT-Tickets je Standort" (Controlling/ItTickets.vue)
- * and in the "Controlling" box of the IT ticket page (Tickets/Show.vue);
- * stored in ticket_controlling_comments, NOT in the normal comments.
+ * Shown and written ONLY under the cards of "IT-Tickets je Standort"
+ * (Controlling/ItTickets.vue) - not on the normal ticket page (decision
+ * 2026-12-07; until then IT also had a box on Tickets/Show.vue).
+ * Stored in ticket_controlling_comments, NOT in the normal comments.
  *
  * Who sees / writes them: IT staff (Super_Admin, admin) and role Controlling.
  * The ticket's creator and the Beteiligte never see them and are never
@@ -25,8 +26,9 @@ use Illuminate\Support\Collection;
  * - IT wrote: the Controlling people who wrote on the ticket (nobody yet:
  *   every member of Controlling); + the assignee and the other IT people who
  *   wrote on the ticket.
- * IT recipients are linked to the ticket page, Controlling recipients to the
- * card on "IT-Tickets je Standort" (data.target ticket | controlling).
+ * Every recipient is linked to the card on "IT-Tickets je Standort"
+ * (data.target "controlling"; Super_Admin may open that page too). Older
+ * notifications may still have target "ticket" (link to the ticket page).
  */
 class ControllingComments
 {
@@ -66,7 +68,7 @@ class ControllingComments
         return $comments->map(fn ($c) => self::toArray($c, $viewerId))->values()->all();
     }
 
-    /** Comments of one ticket for the IT ticket page. */
+    /** Comments of one ticket (not used on a page at the moment). */
     public static function forTicket(Ticket $ticket, ?int $viewerId): array
     {
         return self::list($ticket->controllingComments()->with('user:id,vorname,name,username')->get(), $viewerId);
@@ -122,9 +124,8 @@ class ControllingComments
             'side' => $comment->side,
         ];
         foreach ($users as $user) {
-            // IT works on the ticket page; Controlling only has its own page
-            $target = $user->hasAnyRole(TicketAccess::IT_STAFF) ? 'ticket' : 'controlling';
-            Notify::send($user, new ControllingCommentNotification($base + ['target' => $target]));
+            // the comments live only on "IT-Tickets je Standort" (2026-12-07), for IT too
+            Notify::send($user, new ControllingCommentNotification($base + ['target' => 'controlling']));
         }
     }
 }
