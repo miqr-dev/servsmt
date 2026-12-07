@@ -124,7 +124,6 @@ async function remove(c: ControllingComment) {
                 rows="2"
                 maxlength="5000"
                 class="border-input bg-background rounded-md border px-3 py-2 text-sm"
-                :placeholder="isIt ? 'Antwort an Controlling…' : 'Kommentar an die IT…'"
                 @keydown.ctrl.enter.prevent="send"
             ></textarea>
             <button
