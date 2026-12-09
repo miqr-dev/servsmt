@@ -152,7 +152,7 @@ const FILTERS: { key: string; label: string; count: () => number }[] = [
 // filter (see KorsoController@dashboard) - starting activeFilter here
 // instead of null keeps the sidebar highlight and the search/sort controls
 // in sync with what's actually on screen before any tab is clicked.
-const heading = ref('Dashboard Overview');
+const heading = ref('Nicht zugewiesene Tickets');
 const activeFilter = ref<string>('unassigned');
 const activeUserId = ref<number | null>(null);
 const ticketsPage = ref<PaginatedTickets>(props.tickets);
@@ -194,21 +194,10 @@ const dateSort = ref<'asc' | 'desc' | null>(null);
         reload(initialPage);
     } else if (initialPage > 1) {
         reload(initialPage);
-    } else if (initialFilter === null) {
-        // Opened fresh (2026-10-30): a Korso_ma opens on their own tickets.
-        // Korso_Admin who is also in the name tabs -> their own name tab;
-        // Korso_ma without the tabs -> "Eigene Tickets" (the same tickets).
-        const me = korsoMaUsers.value.find((u) => u.id === currentUser.value?.id);
-        if (me && isKorsoAdmin.value) {
-            activeUserId.value = me.id;
-            heading.value = `Zugewiesene Tickets an ${(me.vorname ?? '').charAt(0).toUpperCase()}. ${me.name}`;
-            reload(1);
-        } else if (me) {
-            activeFilter.value = 'assigned';
-            heading.value = FILTERS.find((f) => f.key === 'assigned')?.label ?? 'Dashboard Overview';
-            reload(1);
-        }
     }
+    // Opened fresh (no ?filter= / ?user_id=): everyone lands on "Nicht
+    // zugewiesene Tickets" (2026-12-09) - the list the server already sends.
+    // (2026-10-30 to 2026-12-08 a Korso_ma jumped to their own tickets here.)
 }
 
 // Builds the query string a ticket row's link carries into Show.vue, so its

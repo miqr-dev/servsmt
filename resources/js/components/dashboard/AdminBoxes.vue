@@ -62,8 +62,20 @@ function personLabel(user: ForwardingUser, fallback: string | null): string {
     return fallback ?? '-';
 }
 
+/**
+ * Überfällig only from the day AFTER the Bis date (2026-12-09): compares
+ * calendar days, not the time of day - a forwarding "bis 09.12." is still
+ * Aktiv all of 09.12. Same rule as the header count and the
+ * "E-Mail-Weiterleitungen beenden" box (bis < heute).
+ */
 function isOverdue(ticket: ForwardingTicketRow): boolean {
-    return !!ticket.forward_to_at && new Date(ticket.forward_to_at) < new Date();
+    if (!ticket.forward_to_at) return false;
+    const end = new Date(ticket.forward_to_at);
+    end.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return end < today;
 }
 
 function isEndUnknown(ticket: ForwardingTicketRow): boolean {
